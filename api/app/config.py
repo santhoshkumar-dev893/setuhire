@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     # Web origins allowed to call the API from a browser.
     cors_origins: list[str] = ["http://localhost:3000"]
 
+    # Requests allowed per visitor (IP address), e.g. "120/minute".
+    # Individual endpoints can set tighter limits with @limiter.limit(...).
+    rate_limit_default: str = "120/minute"
+    rate_limit_enabled: bool = True
+    rate_limit_storage_uri: str = "memory://"
+
     # Shared secret for /internal/* endpoints called by cron jobs.
     internal_secret: str = ""
 

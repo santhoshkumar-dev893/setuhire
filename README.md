@@ -45,3 +45,18 @@ Supabase Auth handles sign-up, passwords, email links and Google. The web app ge
 ## Design
 
 See the [low-level design](https://claude.ai/artifact/NQ83Xwn46giJiXAzMzExe3) for the database tables, endpoints, scoring and PR plan.
+
+## Rate limits
+
+- Sign-up, sign-in and password emails: Supabase Auth's built-in limits (Supabase dashboard > Authentication > Rate Limits).
+- Our API: 120 requests a minute per IP address by default (`RATE_LIMIT_DEFAULT`), in `api/app/ratelimit.py`. Over the limit, the API answers `429 Too Many Requests`.
+
+## Supabase Auth setup (one time)
+
+1. **Authentication > URL Configuration**: set Site URL to `http://localhost:3000` for now (your Vercel URL later), and add `http://localhost:3000/auth/callback` to Redirect URLs.
+2. **Authentication > Sign In / Providers > Email**: keep "Confirm email" on.
+3. **Authentication > Emails > Templates**: point the email links at our `/auth/confirm` page, so they work even when opened in another browser or on your phone. In each template, replace `{{ .ConfirmationURL }}` with:
+   - **Confirm signup**: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/onboarding`
+   - **Reset password**: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
+4. **Google sign-in**: in [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an OAuth client ID (type "Web application"). Add `https://YOUR-REF.supabase.co/auth/v1/callback` as an authorised redirect URI. Paste the client ID and secret into **Authentication > Sign In / Providers > Google** and enable it.
+5. Supabase's built-in email sender only allows a few emails an hour, which is fine for testing. Before real users arrive, connect Resend under **Authentication > Emails > SMTP Settings** (PR 6 covers this).

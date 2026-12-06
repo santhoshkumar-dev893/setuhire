@@ -55,8 +55,8 @@ See the [low-level design](https://claude.ai/artifact/NQ83Xwn46giJiXAzMzExe3) fo
 
 1. **Authentication > URL Configuration**: set Site URL to `http://localhost:3000` for now (your Vercel URL later), and add `http://localhost:3000/auth/callback` to Redirect URLs.
 2. **Authentication > Sign In / Providers > Email**: keep "Confirm email" on.
-3. **Authentication > Emails > Templates**: point the email links at our `/auth/confirm` page, so they work even when opened in another browser or on your phone. In each template, replace `{{ .ConfirmationURL }}` with:
+3. **Authentication > Emails > Templates** (on the free plan this needs custom SMTP first, see step 5): point the email links at our `/auth/confirm` page, so they work even when opened in another browser or on your phone. Until then, the default links still work through `/auth/callback`, but only when opened in the same browser where you signed up or asked for the reset. In each template, replace `{{ .ConfirmationURL }}` with:
    - **Confirm signup**: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/onboarding`
    - **Reset password**: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
 4. **Google sign-in**: in [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an OAuth client ID (type "Web application"). Add `https://YOUR-REF.supabase.co/auth/v1/callback` as an authorised redirect URI. Paste the client ID and secret into **Authentication > Sign In / Providers > Google** and enable it.
-5. Supabase's built-in email sender only allows a few emails an hour, which is fine for testing. Before real users arrive, connect Resend under **Authentication > Emails > SMTP Settings** (PR 6 covers this).
+5. Supabase's built-in email sender only allows about 2 emails an hour. Connect your own sender under **Authentication > Emails > SMTP Settings**: Brevo's free plan (300/day, host `smtp-relay.brevo.com`, port 587) works with just a verified Gmail sender; Resend needs your own domain. This also unlocks template editing on the free plan.

@@ -14,7 +14,7 @@ Jobs come from the daily ingest in [job-scraper](https://github.com/santhoshkuma
 
 One-time setup:
 
-1. In the Supabase SQL editor, run `api/migrations/001_app_schema.sql`.
+1. In the Supabase SQL editor, run each file in `api/migrations/` in order (`001_…`, `002_…`). They are safe to run again.
 2. `cp api/.env.example api/.env` and fill in `DATABASE_URL` and `SUPABASE_URL` (Supabase > Connect, and Project Settings > API).
 3. `cp web/.env.example web/.env.local` and fill in the Supabase URL and anon key.
 
@@ -60,3 +60,7 @@ See the [low-level design](https://claude.ai/artifact/NQ83Xwn46giJiXAzMzExe3) fo
    - **Reset password**: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
 4. **Google sign-in**: in [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an OAuth client ID (type "Web application"). Add `https://YOUR-REF.supabase.co/auth/v1/callback` as an authorised redirect URI. Paste the client ID and secret into **Authentication > Sign In / Providers > Google** and enable it.
 5. Supabase's built-in email sender only allows about 2 emails an hour. Connect your own sender under **Authentication > Emails > SMTP Settings**: Brevo's free plan (300/day, host `smtp-relay.brevo.com`, port 587) works with just a verified Gmail sender; Resend needs your own domain. This also unlocks template editing on the free plan.
+
+## Tests
+
+`cd api && pytest` runs the tests. The database tests (profiles, skills) need a throwaway Postgres and are skipped unless `TEST_DATABASE_URL` is set, for example `TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres`. Each run creates and then drops its own temporary database, so it never touches real data. CI runs them against a Postgres container.

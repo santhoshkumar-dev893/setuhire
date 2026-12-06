@@ -1,5 +1,9 @@
-import { Placeholder } from "@/components/app/Placeholder";
+import type { Metadata } from "next";
+
+import { OnboardingForm } from "./OnboardingForm";
+
+export const metadata: Metadata = { title: "Set up your profile · SetuHire" };
 
 export default function OnboardingPage() {
-  return <Placeholder title="Welcome to SetuHire">Profile setup (skills, CTC, notice period, cities) arrives in PR 3.</Placeholder>;
+  return <OnboardingForm />;
 }

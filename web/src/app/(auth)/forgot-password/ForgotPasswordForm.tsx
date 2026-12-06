@@ -21,6 +21,9 @@ export function ForgotPasswordForm() {
       redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
     });
     setLoading(false);
+    if (error && process.env.NODE_ENV !== "production") {
+      console.warn("[auth] resetPasswordForEmail", { status: error.status, code: error.code, message: error.message });
+    }
     // Show the same message whether or not the account exists, so nobody
     // can use this form to find out who has an account. Only rate limits
     // are worth telling the user about.

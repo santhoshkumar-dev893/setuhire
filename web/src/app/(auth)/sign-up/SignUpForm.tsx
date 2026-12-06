@@ -15,6 +15,7 @@ export function SignUpForm() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [existingEmail, setExistingEmail] = useState<string | null>(null);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -27,6 +28,7 @@ export function SignUpForm() {
     }
     setLoading(true);
     setError(null);
+    setExistingEmail(null);
 
     const { data, error } = await createClient().auth.signUp({
       email,
@@ -40,6 +42,15 @@ export function SignUpForm() {
     });
     if (error) {
       setError(friendlyAuthError(error));
+      setLoading(false);
+      return;
+    }
+    // When the email is already registered, Supabase doesn't return an
+    // error (so attackers can't probe emails); it returns a stand-in user
+    // with no identities and sends no email. We choose to tell the user,
+    // since a silent "check your inbox" with no email is confusing.
+    if (data.user && data.user.identities?.length === 0) {
+      setExistingEmail(email);
       setLoading(false);
       return;
     }
@@ -61,6 +72,19 @@ export function SignUpForm() {
 
       <form className="flex flex-col gap-4" onSubmit={onSubmit}>
         {error && <Alert>{error}</Alert>}
+        {existingEmail && (
+          <Alert>
+            You already have an account with {existingEmail}.{" "}
+            <Link href="/sign-in" className="underline">
+              Sign in
+            </Link>{" "}
+            or{" "}
+            <Link href="/forgot-password" className="underline">
+              reset your password
+            </Link>
+            .
+          </Alert>
+        )}
         <TextField label="Full name" name="full_name" autoComplete="name" placeholder="e.g. Ananya Deshmukh" required />
         <TextField label="Email address" name="email" type="email" icon="mail" autoComplete="email" required />
         <TextField

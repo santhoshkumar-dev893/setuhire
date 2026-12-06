@@ -3,9 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/safe-next";
 
-// Supabase sends users here after Google sign-in, the email verification
-// link, and the password reset link, with a one-time `code`. We swap the
-// code for a session cookie, then go to `next`.
+// Supabase sends users here after Google sign-in with a one-time `code`.
+// We swap the code for a session cookie, then go to `next`.
+// The swap only works in the same browser that started sign-in (it needs a
+// cookie set then), so email links use /auth/confirm instead.
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");

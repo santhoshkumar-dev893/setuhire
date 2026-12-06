@@ -16,7 +16,9 @@ export function SignInForm() {
   const next = safeNext(params.get("next"));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
-    params.get("error") === "link" ? "That link has expired or was already used. Please try again." : null,
+    params.get("error") === "link"
+      ? "We couldn't finish signing you in from that link. If you were verifying your email, it may already be verified: try signing in below. Otherwise, request a new link."
+      : null,
   );
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 

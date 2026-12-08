@@ -7,31 +7,16 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
-from app import auth
 from app.config import Settings, get_settings
 from app.main import app
+from tests.conftest import make_token
 
 USER_ID = "8f1c2b9e-1111-4a2b-9c3d-000000000001"
-PRIVATE_KEY = ec.generate_private_key(ec.SECP256R1())
-
-
-class FakeJwksClient:
-    def get_signing_key_from_jwt(self, token):
-        return PRIVATE_KEY.public_key()
-
-
-def make_token(**overrides):
-    claims = {"sub": USER_ID, "email": "a@example.com", "aud": "authenticated", "exp": int(time.time()) + 300}
-    claims.update(overrides)
-    return jwt.encode(claims, PRIVATE_KEY, algorithm="ES256")
 
 
 @pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setattr(auth, "_jwks_client", lambda url: FakeJwksClient())
-    app.dependency_overrides[get_settings] = lambda: Settings(supabase_url="https://example.supabase.co")
-    yield TestClient(app)
-    app.dependency_overrides.clear()
+def client(fake_supabase_keys):
+    return TestClient(app)
 
 
 def whoami(client, token=None):
@@ -40,7 +25,7 @@ def whoami(client, token=None):
 
 
 def test_valid_token(client):
-    res = whoami(client, make_token())
+    res = whoami(client, make_token(USER_ID))
     assert res.status_code == 200
     assert res.json() == {"id": USER_ID, "email": "a@example.com"}
 
@@ -50,11 +35,11 @@ def test_missing_token(client):
 
 
 def test_expired_token(client):
-    assert whoami(client, make_token(exp=int(time.time()) - 10)).status_code == 401
+    assert whoami(client, make_token(USER_ID, exp=int(time.time()) - 10)).status_code == 401
 
 
 def test_wrong_audience(client):
-    assert whoami(client, make_token(aud="anon")).status_code == 401
+    assert whoami(client, make_token(USER_ID, aud="anon")).status_code == 401
 
 
 def test_token_signed_by_someone_else(client):
@@ -63,7 +48,7 @@ def test_token_signed_by_someone_else(client):
     assert whoami(client, forged).status_code == 401
 
 
-def test_legacy_hs256_secret(monkeypatch):
+def test_legacy_hs256_secret():
     secret = "x" * 40
     app.dependency_overrides[get_settings] = lambda: Settings(supabase_jwt_secret=secret)
     try:

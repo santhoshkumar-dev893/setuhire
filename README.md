@@ -42,6 +42,18 @@ Check the database connection: open http://localhost:8000/health/db. It should s
 
 Supabase Auth handles sign-up, passwords, email links and Google. The web app gets a token from Supabase and sends it to the API as `Authorization: Bearer <token>`. The API checks the token's signature with Supabase's public keys (`app/auth.py`) and uses the user id inside it. The API never sees passwords.
 
+## How the match score works
+
+`api/app/scoring.py` scores every active job against the user's profile on each request (no stored scores):
+
+| Pillar | Weight | Compares |
+| --- | --- | --- |
+| Skills & Domain | 50 | Your skills with the job's extracted skills (a missing must-have counts double), plus the title against your target roles |
+| CTC & Notice | 25 | Your expected CTC with the job's ₹ LPA band, and your notice period with theirs |
+| Location & Experience | 25 | The job's city and work mode with yours, and your years with the job's range |
+
+When a post doesn't state something (most don't publish salary), that part scores a neutral 60% instead of 0. Jobs in a city you didn't pick are hidden unless they're remote. Jobs below `MIN_MATCH_SCORE` (50) are left out of Matched Jobs. Weights can be changed with `SCORE_WEIGHT_*` in `api/.env`.
+
 ## Design
 
 See the [low-level design](https://claude.ai/artifact/NQ83Xwn46giJiXAzMzExe3) for the database tables, endpoints, scoring and PR plan.
@@ -63,4 +75,4 @@ See the [low-level design](https://claude.ai/artifact/NQ83Xwn46giJiXAzMzExe3) fo
 
 ## Tests
 
-`cd api && pytest` runs the tests. The database tests (profiles, skills) need a throwaway Postgres and are skipped unless `TEST_DATABASE_URL` is set, for example `TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres`. Each run creates and then drops its own temporary database, so it never touches real data. CI runs them against a Postgres container.
+`cd api && pytest` runs the tests. The database tests (profiles, skills, jobs) need a throwaway Postgres and are skipped unless `TEST_DATABASE_URL` is set, for example `TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres`. Each run creates and then drops its own temporary database, so it never touches real data. CI runs them against a Postgres container.

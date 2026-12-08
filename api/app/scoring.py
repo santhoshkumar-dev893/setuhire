@@ -197,7 +197,7 @@ def ctc_fit(expected: float | None, lo: float | None, hi: float | None) -> tuple
         return NEUTRAL, "The salary isn't listed."
     if hi is None:
         hi = lo * 1.25  # "₹20+ LPA": assume some room above the floor
-    band = f"{_lpa(lo)}–{_lpa(hi)}" if lo is not None else f"up to {_lpa(hi)}"
+    band = f"₹{lo:g}–{hi:g} LPA" if lo is not None else f"up to {_lpa(hi)}"
     if expected <= hi:
         return 1.0, f"Your {_lpa(expected)} expectation fits the {band} band."
     # 30% above the top of the band scores 0.

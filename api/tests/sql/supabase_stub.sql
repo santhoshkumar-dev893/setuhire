@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS public.jobs (
     exp_min_years       numeric(4,1),
     exp_max_years       numeric(4,1),
     notice_period_days  smallint,
-    skills              jsonb,
+    skills              text,
     skills_detail       jsonb,
     posted_at           timestamptz,
     scraped_at          timestamptz DEFAULT now(),

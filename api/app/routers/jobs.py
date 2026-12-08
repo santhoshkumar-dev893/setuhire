@@ -5,6 +5,7 @@ being stored. With a few thousand active jobs this takes milliseconds,
 and there's no score table to keep in sync when a profile or a job changes.
 """
 
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
@@ -53,6 +54,18 @@ def _num(x) -> float | None:
     return float(x) if x is not None else None
 
 
+def _plain_skills(raw) -> list[str]:
+    # The scraper stores `skills` as JSON text ('["python", "sql"]'), not a list.
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            raw = [part.strip() for part in raw.split(",")]
+    if not isinstance(raw, list):
+        return []
+    return [s for s in raw if isinstance(s, str) and s.strip()]
+
+
 def _job_facts(row: RowMapping) -> JobFacts:
     # skills_detail has the requirement level (mandatory, preferred...);
     # older rows only have plain names in `skills`.
@@ -60,7 +73,7 @@ def _job_facts(row: RowMapping) -> JobFacts:
     if isinstance(detail, list) and detail:
         skills = [d for d in detail if isinstance(d, dict) and d.get("name")]
     else:
-        skills = [{"name": s, "requirement": "unspecified"} for s in (row["skills"] or []) if isinstance(s, str)]
+        skills = [{"name": s, "requirement": "unspecified"} for s in _plain_skills(row["skills"])]
     cities = list(row["cities"] or ([row["city"]] if row["city"] else []))
     return JobFacts(
         title=row["job_title"] or "",

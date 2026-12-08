@@ -47,7 +47,7 @@ def add_job(engine, job_id: str, **cols):
         if key in row and row[key] is not None:
             row[key] = json.dumps(row[key])
     names = ", ".join(row)
-    values = ", ".join(f"CAST(:{k} AS jsonb)" if k in ("skills", "skills_detail") else f":{k}" for k in row)
+    values = ", ".join("CAST(:skills_detail AS jsonb)" if k == "skills_detail" else f":{k}" for k in row)
     with engine.begin() as conn:
         conn.execute(text(f"INSERT INTO public.jobs ({names}) VALUES ({values})"), row)
 

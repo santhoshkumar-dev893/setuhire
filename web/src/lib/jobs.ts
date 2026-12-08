@@ -2,6 +2,10 @@
 
 export type Pillar = { score: number; reason: string };
 
+export type MatchLabel = "great" | "good" | "stretch";
+// Where an application stands (Applied page).
+export type AppStatus = "applied" | "interviewing" | "offer" | "rejected" | "withdrawn";
+
 export type JobCard = {
   job_id: string;
   title: string;
@@ -19,10 +23,20 @@ export type JobCard = {
   posted_at: string | null;
   is_new: boolean;
   score: number;
+  label: MatchLabel;
   skills: Pillar;
   ctc_notice: Pillar;
   location_exp: Pillar;
+  // Still open on the company's board (saved and applied jobs can close later).
+  is_open: boolean;
+  // What the user has done with this job.
+  saved_at: string | null;
+  hidden_at: string | null;
+  applied_at: string | null;
+  status: AppStatus | null;
 };
+
+export type JobState = Pick<JobCard, "job_id" | "saved_at" | "hidden_at" | "applied_at" | "status">;
 
 export type JobList = {
   jobs: JobCard[];
@@ -96,13 +110,13 @@ export function noticeLabel(days: number | null): string | null {
   return days === 0 ? "Immediate joiners" : `Notice up to ${days} days`;
 }
 
-export function scoreStyle(score: number) {
-  if (score >= 90) return { pill: "bg-primary text-on-primary", text: "text-primary", label: "Strong Fit", bar: "bg-primary" };
-  if (score >= 80)
-    return { pill: "bg-success-container text-on-success-container", text: "text-success", label: "Strong Fit", bar: "bg-primary" };
-  if (score >= 70)
-    return { pill: "bg-warning-container text-on-warning-container", text: "text-warning", label: "Good Fit", bar: "bg-warning" };
-  return { pill: "bg-surface-container text-on-surface", text: "text-on-surface-variant", label: "Partial Fit", bar: "bg-warning" };
+// The API sends the label (thresholds live in api/app/config.py).
+export const LABEL_TEXT: Record<MatchLabel, string> = { great: "Great match", good: "Good match", stretch: "Stretch" };
+
+export function scoreStyle(label: MatchLabel) {
+  if (label === "great") return { pill: "bg-success-container text-on-success-container", text: "text-success", bar: "bg-primary" };
+  if (label === "good") return { pill: "bg-warning-container text-on-warning-container", text: "text-warning", bar: "bg-warning" };
+  return { pill: "bg-surface-container text-on-surface", text: "text-on-surface-variant", bar: "bg-warning" };
 }
 
 export function barColor(score: number): string {
@@ -132,4 +146,17 @@ export function updatedLabel(iso: string | null): string {
 
 export function jobHref(jobId: string): string {
   return `/jobs/${encodeURIComponent(jobId)}`;
+}
+
+export const STATUSES: { value: AppStatus; label: string }[] = [
+  { value: "applied", label: "Applied" },
+  { value: "interviewing", label: "Interviewing" },
+  { value: "offer", label: "Offer" },
+  { value: "rejected", label: "Rejected" },
+  { value: "withdrawn", label: "Withdrawn" },
+];
+
+export function shortDate(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }

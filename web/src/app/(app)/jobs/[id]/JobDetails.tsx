@@ -6,12 +6,14 @@ import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 
 import { Icon } from "@/components/Icon";
+import { ApplyControl, HideButton, SaveButton } from "@/components/jobs/JobActions";
 import { PillarBars, ScoreCircle } from "@/components/jobs/ScoreParts";
 import { ApiError, authedFetch } from "@/lib/api";
 import {
   applyLabel,
   ctcLabel,
   expLabel,
+  LABEL_TEXT,
   noticeLabel,
   placeLabel,
   postedLabel,
@@ -19,6 +21,7 @@ import {
   sourceLabel,
   updatedLabel,
   type JobDetail,
+  type JobState,
 } from "@/lib/jobs";
 
 type State = { id: string; job: JobDetail | null; error: string | null };
@@ -59,7 +62,7 @@ export function JobDetails() {
           <Icon name="arrow_back" className="text-title-md" />
           Back to Matched Jobs
         </Link>
-        {job?.apply_url && (
+        {job?.apply_url && job.is_open && (
           <a
             href={job.apply_url}
             target="_blank"
@@ -83,13 +86,16 @@ export function JobDetails() {
       ) : !job ? (
         <div className="h-64 rounded-md bg-surface-container-low border border-outline-variant animate-pulse" aria-busy="true" />
       ) : (
-        <Loaded job={job} />
+        <Loaded
+          job={job}
+          onChange={(next: JobState) => setState((st) => (st?.job ? { ...st, job: { ...st.job, ...next } } : st))}
+        />
       )}
     </main>
   );
 }
 
-function Loaded({ job }: { job: JobDetail }) {
+function Loaded({ job, onChange }: { job: JobDetail; onChange: (next: JobState) => void }) {
   const facts = [
     ctcLabel(job.ctc_min_lpa, job.ctc_max_lpa),
     expLabel(job.exp_min_years, job.exp_max_years),
@@ -97,7 +103,7 @@ function Loaded({ job }: { job: JobDetail }) {
     job.employment_type,
   ].filter(Boolean) as string[];
   const meta = [job.company, job.location ?? placeLabel(job), postedLabel(job.posted_at)].filter(Boolean);
-  const st = scoreStyle(job.score);
+  const st = scoreStyle(job.label);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -127,10 +133,15 @@ function Loaded({ job }: { job: JobDetail }) {
               </div>
             </div>
             <div className="flex flex-col items-center gap-1">
-              <ScoreCircle score={job.score} size="lg" />
-              <span className={`font-label text-label-md ${st.text}`}>{st.label}</span>
+              <ScoreCircle score={job.score} label={job.label} size="lg" />
+              <span className={`font-label text-label-md ${st.text}`}>{LABEL_TEXT[job.label]}</span>
             </div>
           </div>
+          {!job.is_open && (
+            <p className="p-3 rounded bg-warning-container text-on-warning-container font-body text-body-sm" role="status">
+              This job is closed: the company has taken the post down.
+            </p>
+          )}
           {facts.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 border-t border-outline-variant font-body text-body-md text-on-surface">
               {facts.map((f, i) => (
@@ -202,17 +213,27 @@ function Loaded({ job }: { job: JobDetail }) {
           </section>
         )}
 
-        {job.apply_url && (
-          <a
-            href={job.apply_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container"
-          >
-            {applyLabel(job)}
-            <Icon name="open_in_new" className="text-title-md" />
-          </a>
-        )}
+        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-6 flex flex-col gap-3">
+          {job.apply_url && job.is_open && (
+            <a
+              href={job.apply_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container"
+            >
+              {applyLabel(job)}
+              <Icon name="open_in_new" className="text-title-md" />
+            </a>
+          )}
+          <ApplyControl job={job} onChange={onChange} full />
+          <div className="grid grid-cols-2 gap-3">
+            <SaveButton job={job} onChange={onChange} />
+            <HideButton job={job} onChange={onChange} />
+          </div>
+          {job.hidden_at && (
+            <p className="font-body text-body-sm text-on-surface-variant">Hidden from Matched Jobs.</p>
+          )}
+        </section>
       </aside>
     </div>
   );

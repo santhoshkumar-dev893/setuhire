@@ -5,15 +5,17 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { useMe } from "@/components/app/MeProvider";
+import { useTracking } from "@/components/app/TrackingProvider";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { createClient } from "@/lib/supabase/client";
 
-// Saved and Applied join this list in PR 5.
 const NAV = [
   { href: "/dashboard", label: "Matched Jobs", icon: "work", match: (p: string) => p === "/dashboard" || p.startsWith("/jobs/") },
+  { href: "/saved", label: "Saved", icon: "bookmark", count: "saved", match: (p: string) => p === "/saved" },
+  { href: "/applied", label: "Applied", icon: "task_alt", count: "applied", match: (p: string) => p === "/applied" },
   { href: "/onboarding", label: "Profile", icon: "person", match: (p: string) => p === "/onboarding" },
-];
+] as const;
 
 function initials(name: string | null, email: string | null): string {
   const source = name?.trim() || email?.split("@")[0] || "?";
@@ -101,6 +103,7 @@ function CurrentNavLinks() {
 }
 
 function NavLinks({ path }: { path: string | null }) {
+  const { summary } = useTracking();
   return (
     <nav aria-label="Primary navigation" className="flex lg:flex-col gap-1 overflow-x-auto min-w-0">
       {NAV.map((item) => {
@@ -125,6 +128,14 @@ function NavLinks({ path }: { path: string | null }) {
             </span>
             {/* Icons only on phones, so the top bar fits. */}
             <span className="sr-only sm:not-sr-only">{item.label}</span>
+            {"count" in item && summary && summary[item.count] > 0 && (
+              <span
+                className="ml-auto hidden lg:inline-flex min-w-6 justify-center px-1.5 py-0.5 rounded-full bg-surface-container font-label text-label-md text-on-surface-variant tabular-nums"
+                aria-label={`${summary[item.count]} ${item.label.toLowerCase()}`}
+              >
+                {summary[item.count]}
+              </span>
+            )}
           </Link>
         );
       })}

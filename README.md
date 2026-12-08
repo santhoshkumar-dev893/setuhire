@@ -14,7 +14,7 @@ Jobs come from the daily ingest in [job-scraper](https://github.com/santhoshkuma
 
 One-time setup:
 
-1. In the Supabase SQL editor, run each file in `api/migrations/` in order (`001_…`, `002_…`). They are safe to run again.
+1. In the Supabase SQL editor, run each file in `api/migrations/` in order (`001_…`, `002_…`, `003_…`). They are safe to run again.
 2. `cp api/.env.example api/.env` and fill in `DATABASE_URL` and `SUPABASE_URL` (Supabase > Connect, and Project Settings > API).
 3. `cp web/.env.example web/.env.local` and fill in the Supabase URL and anon key.
 
@@ -53,6 +53,19 @@ Supabase Auth handles sign-up, passwords, email links and Google. The web app ge
 | Location & Experience | 25 | The job's city and work mode with yours, and your years with the job's range |
 
 When a post doesn't state something (most don't publish salary), that part scores a neutral 60% instead of 0. Jobs in a city you didn't pick are hidden unless they're remote. Jobs below `MIN_MATCH_SCORE` (50) are left out of Matched Jobs. Weights can be changed with `SCORE_WEIGHT_*` in `api/.env`.
+
+The API keeps the active jobs in memory for 5 minutes (`JOB_CACHE_SECONDS`, 0 turns it off), because jobs only change once a day and reading all of them from Supabase on every load was the slowest part of the page. Your saved, hidden and applied jobs are always read fresh.
+
+Each job also gets a label from its score: **Great match** (80+), **Good match** (65–79) or **Stretch** (50–64). Change the cut-offs with `LABEL_GREAT_MIN` and `LABEL_GOOD_MIN`.
+
+## Saving and tracking jobs
+
+Every job can be saved (bookmark), hidden ("Not interested") or marked as applied. This lives in `app.user_jobs` (migration `003_job_tracking.sql`) and the endpoints are in `api/app/routers/tracking.py`:
+
+- **Saved** (`/saved`): open and closed saved jobs, plus the hidden ones so they can be brought back. Closed jobs stay visible with a "Job closed" badge.
+- **Applied** (`/applied`): every application with a status (Applied, Interviewing, Offer, Rejected, Withdrawn), search, a status filter and **Export CSV**.
+- Hiding a job removes it from Matched Jobs (with Undo). Saving or applying to a hidden job un-hides it.
+- The sidebar shows how many jobs are saved and applied.
 
 ## Design
 

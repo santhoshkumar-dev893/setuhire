@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.ratelimit import setup_rate_limiting
 from app.routers import health, me
 
 app = FastAPI(title="SetuHire API", version="0.1.0")
@@ -19,6 +20,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+setup_rate_limiting(app)
 
 app.include_router(health.router)
 app.include_router(me.router)

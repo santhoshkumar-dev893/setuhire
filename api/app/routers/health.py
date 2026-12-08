@@ -2,11 +2,13 @@ from fastapi import APIRouter
 from sqlalchemy import text
 
 from app.db import DB
+from app.ratelimit import limiter
 
 router = APIRouter(tags=["health"])
 
 
 @router.get("/health")
+@limiter.exempt  # Render pings this often; never rate-limit it.
 def health() -> dict:
     """Cheap check for Render and uptime pings. Doesn't touch the database."""
     return {"status": "ok"}

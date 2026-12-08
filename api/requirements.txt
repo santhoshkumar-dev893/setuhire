@@ -5,3 +5,4 @@ sqlalchemy==2.1.10
 psycopg[binary]==3.3.9
 pyjwt[crypto]==2.15.1
 slowapi==0.1.10
+certifi==2026.11.20

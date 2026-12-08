@@ -5,10 +5,12 @@ signature, expiry and audience, then use its `sub` claim as the user id.
 The API never sees passwords; Supabase handles those.
 """
 
+import ssl
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated
 
+import certifi
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -30,7 +32,11 @@ class CurrentUser:
 @lru_cache
 def _jwks_client(url: str) -> jwt.PyJWKClient:
     # Caches the keys in memory so we don't fetch them on every request.
-    return jwt.PyJWKClient(url, cache_keys=True, lifespan=3600)
+    # Uses certifi's list of trusted certificates, because some Python
+    # installs (python.org on macOS) ship without one and fail with
+    # CERTIFICATE_VERIFY_FAILED.
+    ssl_context = ssl.create_default_context(cafile=certifi.where())
+    return jwt.PyJWKClient(url, cache_keys=True, lifespan=3600, ssl_context=ssl_context)
 
 
 def decode_token(token: str, settings: Settings) -> dict:

@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { Alert, CardFooter, CardHeader, Divider, PrimaryButton, TextField } from "@/components/ui";
 import { friendlyAuthError } from "@/lib/auth-errors";
+import { LINK_ERROR_MESSAGES, type LinkError } from "@/lib/link-errors";
 import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/client";
 
@@ -16,9 +17,7 @@ export function SignInForm() {
   const next = safeNext(params.get("next"));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
-    params.get("error") === "link"
-      ? "We couldn't finish signing you in from that link. If you were verifying your email, it may already be verified: try signing in below. Otherwise, request a new link."
-      : null,
+    LINK_ERROR_MESSAGES[params.get("error") as LinkError] ?? null,
   );
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 

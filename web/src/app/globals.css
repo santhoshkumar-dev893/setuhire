@@ -135,3 +135,37 @@ body {
   direction: ltr;
   vertical-align: middle;
 }
+
+/* Job post text on the Job Details page (Markdown from the scraper). */
+.job-description {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.job-description h1,
+.job-description h2,
+.job-description h3,
+.job-description h4 {
+  font-family: var(--font-title);
+  font-size: var(--text-title-md);
+  line-height: var(--text-title-md--line-height);
+  font-weight: 600;
+  margin-top: 8px;
+}
+.job-description ul,
+.job-description ol {
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.job-description ul {
+  list-style: disc;
+}
+.job-description ol {
+  list-style: decimal;
+}
+.job-description strong {
+  font-weight: 600;
+}

@@ -90,7 +90,9 @@ def db_client(test_engine, fake_supabase_keys):
     app.dependency_overrides[get_db] = override_get_db
     yield TestClient(app)
     with test_engine.begin() as conn:
-        conn.execute(text("TRUNCATE app.user_jobs, app.digest_log, app.profiles, auth.users, public.skills CASCADE"))
+        conn.execute(
+            text("TRUNCATE app.user_jobs, app.digest_log, app.profiles, auth.users, public.skills, public.jobs CASCADE")
+        )
 
 
 @pytest.fixture

@@ -35,7 +35,7 @@ function listUrl(query: string, only80: boolean, offset: number): string {
 // the selected job's score breakdown on the right.
 export function MatchedJobs() {
   const router = useRouter();
-  const { profile } = useMe();
+  const { me } = useMe();
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [only80, setOnly80] = useState(false);
@@ -162,7 +162,7 @@ export function MatchedJobs() {
       ) : loading && !data ? (
         <ListSkeleton />
       ) : jobs.length === 0 && !filtered ? (
-        <NoMatches scored={data?.scored ?? 0} minScore={data?.min_score ?? 50} digest={profile.digest_opt_in} />
+        <NoMatches scored={data?.scored ?? 0} minScore={data?.min_score ?? 50} digest={me?.profile.digest_opt_in ?? false} />
       ) : (
         <div className={`flex-1 grid grid-cols-1 xl:grid-cols-12 gap-6 p-4 sm:p-6 items-start ${loading ? "opacity-60" : ""}`}>
           <section aria-label="Matched jobs list" className="xl:col-span-7 flex flex-col gap-4 min-w-0">

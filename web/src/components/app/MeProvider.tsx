@@ -6,44 +6,33 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { authedFetch } from "@/lib/api";
 import type { Me, Profile } from "@/lib/profile";
 
-type MeWithProfile = Me & { profile: Profile };
+export type MeWithProfile = Me & { profile: Profile };
+type MeState = { me: MeWithProfile | null; error: boolean };
 
-const MeContext = createContext<MeWithProfile | null>(null);
+const MeContext = createContext<MeState>({ me: null, error: false });
 
 // Loads the signed-in user once for every app page (dashboard, job details).
 // Users who haven't finished onboarding are sent there first.
+//
+// It always renders `children`, even while loading: Next.js checks every
+// page can render straight away ("instant navigation"), and a layout that
+// holds its pages back fails that check. Pages show their own loading state.
 export function MeProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [me, setMe] = useState<MeWithProfile | null>(null);
-  const [error, setError] = useState(false);
+  const [state, setState] = useState<MeState>({ me: null, error: false });
 
   useEffect(() => {
     authedFetch<Me>("/me")
-      .then((data) => (data.profile ? setMe(data as MeWithProfile) : router.replace("/onboarding")))
-      .catch(() => setError(true));
+      .then((data) =>
+        data.profile ? setState({ me: data as MeWithProfile, error: false }) : router.replace("/onboarding"),
+      )
+      .catch(() => setState({ me: null, error: true }));
   }, [router]);
 
-  if (error) {
-    return (
-      <main className="flex-1 flex items-center justify-center p-page-margin text-center">
-        <p className="font-body text-body-md text-error">
-          Couldn&apos;t reach the SetuHire API. Check that it&apos;s running on port 8000, then refresh.
-        </p>
-      </main>
-    );
-  }
-  if (!me) {
-    return (
-      <main className="flex-1 flex items-center justify-center">
-        <p className="font-body text-body-md text-on-surface-variant">Loading…</p>
-      </main>
-    );
-  }
-  return <MeContext.Provider value={me}>{children}</MeContext.Provider>;
+  return <MeContext.Provider value={state}>{children}</MeContext.Provider>;
 }
 
-export function useMe(): MeWithProfile {
-  const me = useContext(MeContext);
-  if (!me) throw new Error("useMe must be used inside <MeProvider>");
-  return me;
+// The signed-in user and profile, or null while loading.
+export function useMe(): MeState {
+  return useContext(MeContext);
 }

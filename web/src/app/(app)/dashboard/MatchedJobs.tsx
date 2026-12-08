@@ -101,7 +101,12 @@ export function MatchedJobs() {
     if (next.hidden_at && !old.hidden_at) {
       // "Not interested": take it out of the list, with an Undo.
       setToast({ id: ++toastId.current, text: `Hidden "${old.title}"`, action: { label: "Undo", onClick: () => restore(old) } });
-      setData((d) => d && { ...d, total: d.total - 1, jobs: d.jobs.filter((j) => j.job_id !== next.job_id) });
+      // The action reports twice (instant guess, then the server's answer); count it once.
+      setData((d) =>
+        d && d.jobs.some((j) => j.job_id === next.job_id)
+          ? { ...d, total: d.total - 1, jobs: d.jobs.filter((j) => j.job_id !== next.job_id) }
+          : d,
+      );
       return;
     }
     setData((d) => d && { ...d, jobs: d.jobs.map((j) => (j.job_id === next.job_id ? { ...j, ...next } : j)) });
@@ -118,7 +123,7 @@ export function MatchedJobs() {
           return { ...d, total: d.total + 1, jobs };
         });
       })
-      .catch(() => setToast({ id: ++toastId.current, text: "Couldn't undo. The job is under Saved > Hidden." }));
+      .catch(() => setToast({ id: ++toastId.current, text: "Couldn't undo. The job is under Saved > Not interested." }));
   }
 
   function select(job: JobCard) {

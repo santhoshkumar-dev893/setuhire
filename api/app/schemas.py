@@ -85,3 +85,53 @@ class MeOut(BaseModel):
     id: str
     email: str | None
     profile: ProfileOut | None
+
+
+# ------------------------------------------------------------------ jobs
+
+
+class PillarOut(BaseModel):
+    score: int  # 0-100
+    reason: str
+
+
+class JobCard(BaseModel):
+    """One job in the Matched Jobs list."""
+
+    job_id: str
+    title: str
+    company: str | None
+    location: str | None  # as the post wrote it, e.g. "Bengaluru, Karnataka, India"
+    city: str | None
+    work_mode: str | None
+    provider: str | None  # greenhouse | lever | ashby | adzuna
+    apply_url: str | None
+    ctc_min_lpa: float | None
+    ctc_max_lpa: float | None
+    exp_min_years: float | None
+    exp_max_years: float | None
+    notice_period_days: int | None
+    posted_at: datetime | None
+    is_new: bool  # collected in the last 24 hours
+    score: int
+    skills: PillarOut
+    ctc_notice: PillarOut
+    location_exp: PillarOut
+
+
+class JobList(BaseModel):
+    jobs: list[JobCard]
+    total: int  # matched jobs (before limit/offset)
+    scored: int  # active jobs we looked at
+    min_score: int
+    updated_at: datetime | None  # when the scraper last saw a job
+    stale: bool  # updated_at is older than STALE_AFTER_HOURS
+
+
+class JobDetail(JobCard):
+    description: str | None
+    department: str | None
+    employment_type: str | None
+    collected_at: datetime | None
+    matched_skills: list[str]
+    missing_skills: list[str]

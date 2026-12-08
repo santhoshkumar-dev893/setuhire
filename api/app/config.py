@@ -32,8 +32,22 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_storage_uri: str = "memory://"
 
+    # Match score weights (Skills & Domain, CTC & Notice, Location & Experience).
+    # They don't need to add up to 100; the total is scaled to 0-100.
+    score_weight_skills: float = 50
+    score_weight_ctc_notice: float = 25
+    score_weight_location_exp: float = 25
+    # Jobs scoring below this are left out of the Matched Jobs list.
+    min_match_score: int = 50
+    # The scraper runs every morning. Older than this, the web shows a "running late" banner.
+    stale_after_hours: int = 36
+
     # Shared secret for /internal/* endpoints called by cron jobs.
     internal_secret: str = ""
+
+    @property
+    def score_weights(self) -> tuple[float, float, float]:
+        return (self.score_weight_skills, self.score_weight_ctc_notice, self.score_weight_location_exp)
 
     @property
     def jwks_url(self) -> str:

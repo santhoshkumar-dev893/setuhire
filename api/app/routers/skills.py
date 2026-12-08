@@ -25,11 +25,11 @@ def suggest_skills(user: User, db: DB, q: str = Query(min_length=1, max_length=4
             LIMIT 10
             """
         ),
-        {"contains": f"%{_escape_like(q)}%", "prefix": f"{_escape_like(q)}%"},
+        {"contains": f"%{escape_like(q)}%", "prefix": f"{escape_like(q)}%"},
     ).scalars()
     return list(rows)
 
 
-def _escape_like(value: str) -> str:
+def escape_like(value: str) -> str:
     """Stop % and _ in the user's text from acting as wildcards."""
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

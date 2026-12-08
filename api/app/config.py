@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     label_good_min: int = 65
     # The scraper runs every morning. Older than this, the web shows a "running late" banner.
     stale_after_hours: int = 36
+    # The API keeps the active jobs in memory for this many seconds (0 = always
+    # read the database). Jobs change once a day, and reading all of them from a
+    # far-away database on every page load is the slowest part of Matched Jobs.
+    job_cache_seconds: int = 300
 
     # Shared secret for /internal/* endpoints called by cron jobs.
     internal_secret: str = ""

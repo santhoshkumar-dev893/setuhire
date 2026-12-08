@@ -6,26 +6,26 @@ and there's no score table to keep in sync when a profile or a job changes.
 """
 
 import json
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import text
-from sqlalchemy.engine import RowMapping
 
+from app import job_cache
 from app.auth import User
 from app.config import Settings, get_settings
 from app.db import DB
 from app.models import Profile
-from app.routers.skills import escape_like
 from app.schemas import JobCard, JobDetail, JobList, PillarOut
 from app.scoring import JobFacts, Match, ProfileFacts, is_eligible, score
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
-# Only jobs the scraper says are still open and aren't duplicates of another post.
-ACTIVE = "is_active AND closed_at IS NULL AND duplicate_of IS NULL"
+# A job the user hasn't saved, hidden or applied to.
+NO_STATE = {"saved_at": None, "hidden_at": None, "applied_at": None, "status": None}
 
 # Only jobs the scraper says are still open, with `j` as the jobs table's alias.
 ACTIVE_J = "j.is_active AND j.closed_at IS NULL AND j.duplicate_of IS NULL"
@@ -77,7 +77,7 @@ def _plain_skills(raw) -> list[str]:
     return [s for s in raw if isinstance(s, str) and s.strip()]
 
 
-def _job_facts(row: RowMapping) -> JobFacts:
+def _job_facts(row: Mapping) -> JobFacts:
     # skills_detail has the requirement level (mandatory, preferred...);
     # older rows only have plain names in `skills`.
     detail = row["skills_detail"]
@@ -103,7 +103,7 @@ def _pct(x: float) -> int:
     return round(x * 100)
 
 
-def _card_fields(row: RowMapping, m: Match, now: datetime, settings: Settings) -> dict:
+def _card_fields(row: Mapping, m: Match, now: datetime, settings: Settings) -> dict:
     collected = row["scraped_at"]
     return dict(
         job_id=row["job_id"],
@@ -134,7 +134,7 @@ def _card_fields(row: RowMapping, m: Match, now: datetime, settings: Settings) -
     )
 
 
-def card(row: RowMapping, profile: ProfileFacts, settings: Settings, now: datetime) -> JobCard:
+def card(row: Mapping, profile: ProfileFacts, settings: Settings, now: datetime) -> JobCard:
     """Score one jobs row (selected with CARD_COLUMNS) and turn it into a card."""
     m = score(profile, _job_facts(row), settings.score_weights)
     return JobCard(**_card_fields(row, m, now, settings))
@@ -153,33 +153,48 @@ def list_jobs(
     """Active jobs the user can take, best match first."""
     profile = load_profile(db, user.id)
     floor = settings.min_match_score if min_score is None else min_score
+    jobs = job_cache.active_jobs(db, settings.job_cache_seconds)
 
-    # Jobs the user hid ("Not interested") are left out.
-    sql = f"SELECT {CARD_COLUMNS} FROM {JOBS_WITH_STATE} WHERE {ACTIVE_J} AND uj.hidden_at IS NULL"
-    params: dict = {"uid": user.id}
-    if q and q.strip():
-        sql += " AND (j.job_title ILIKE :q OR j.company ILIKE :q OR j.location ILIKE :q)"
-        params["q"] = f"%{escape_like(q.strip())}%"
-    rows = db.execute(text(sql), params).mappings().all()
+    # This user's saved / hidden / applied state (a few rows at most).
+    state = {
+        r["job_id"]: r
+        for r in db.execute(
+            text(
+                "SELECT job_id, saved_at, hidden_at, applied_at, status"
+                " FROM app.user_jobs WHERE user_id = CAST(:uid AS uuid)"
+            ),
+            {"uid": user.id},
+        ).mappings()
+    }
+    needle = q.strip().casefold() if q and q.strip() else None
 
     now = datetime.now(UTC)
     scored = []
-    for row in rows:
-        facts = _job_facts(row)
+    considered = 0
+    for job in jobs.rows:
+        mine = state.get(job["job_id"])
+        # Jobs the user hid ("Not interested") are left out.
+        if mine is not None and mine["hidden_at"] is not None:
+            continue
+        if needle and not any(needle in (job[k] or "").casefold() for k in ("job_title", "company", "location")):
+            continue
+        considered += 1
+        facts = _job_facts(job)
         if not is_eligible(profile, facts):
             continue
         m = score(profile, facts, settings.score_weights)
         if m.total >= floor:
-            scored.append((m.total, row["posted_at"] or row["scraped_at"] or now, row, m))
+            row = {**job, **(mine or NO_STATE)}
+            scored.append((m.total, job["posted_at"] or job["scraped_at"] or now, row, m))
     # Best score first; newer posts first among equal scores.
     scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
 
-    updated_at = db.execute(text(f"SELECT max(last_seen_at) FROM public.jobs WHERE {ACTIVE}")).scalar_one()
+    updated_at = jobs.updated_at
     page = scored[offset : offset + limit]
     return JobList(
         jobs=[JobCard(**_card_fields(row, m, now, settings)) for _, _, row, m in page],
         total=len(scored),
-        scored=len(rows),
+        scored=considered,
         min_score=floor,
         updated_at=updated_at,
         stale=updated_at is None or updated_at < now - timedelta(hours=settings.stale_after_hours),

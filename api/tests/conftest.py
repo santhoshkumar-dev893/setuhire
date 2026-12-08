@@ -19,7 +19,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
-from app import auth, ratelimit
+from app import auth, job_cache, ratelimit
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.main import app
@@ -43,7 +43,9 @@ def make_token(user_id: str, email: str = "a@example.com", **overrides) -> str:
 def fake_supabase_keys(monkeypatch):
     """Make the API trust tokens signed by PRIVATE_KEY."""
     monkeypatch.setattr(auth, "_jwks_client", lambda url: FakeJwksClient())
-    app.dependency_overrides[get_settings] = lambda: Settings(supabase_url="https://example.supabase.co")
+    # job_cache_seconds=0: tests add and close jobs, and must see that straight away.
+    settings = Settings(supabase_url="https://example.supabase.co", job_cache_seconds=0)
+    app.dependency_overrides[get_settings] = lambda: settings
     yield
     app.dependency_overrides.clear()
 
@@ -52,6 +54,7 @@ def fake_supabase_keys(monkeypatch):
 def fresh_rate_limits():
     """Each test starts with empty rate-limit counts, so a long suite never hits 120/minute."""
     ratelimit.limiter.reset()
+    job_cache.clear()
     yield
 
 

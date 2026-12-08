@@ -54,6 +54,8 @@ Supabase Auth handles sign-up, passwords, email links and Google. The web app ge
 
 When a post doesn't state something (most don't publish salary), that part scores a neutral 60% instead of 0. Jobs in a city you didn't pick are hidden unless they're remote. Jobs below `MIN_MATCH_SCORE` (50) are left out of Matched Jobs. Weights can be changed with `SCORE_WEIGHT_*` in `api/.env`.
 
+The API keeps the active jobs in memory for 5 minutes (`JOB_CACHE_SECONDS`, 0 turns it off), because jobs only change once a day and reading all of them from Supabase on every load was the slowest part of the page. Your saved, hidden and applied jobs are always read fresh.
+
 Each job also gets a label from its score: **Great match** (80+), **Good match** (65–79) or **Stretch** (50–64). Change the cut-offs with `LABEL_GREAT_MIN` and `LABEL_GOOD_MIN`.
 
 ## Saving and tracking jobs

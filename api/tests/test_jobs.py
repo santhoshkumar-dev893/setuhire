@@ -159,3 +159,24 @@ def test_job_details(db_client, onboarded, test_engine):
 
 def test_job_details_not_found(db_client, onboarded):
     assert db_client.get("/jobs/nope:1", headers=onboarded).status_code == 404
+
+
+def test_job_list_is_cached_but_user_state_is_not(db_client, onboarded, test_engine):
+    from app.config import Settings, get_settings
+    from app.main import app
+
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        supabase_url="https://example.supabase.co", job_cache_seconds=300
+    )
+    add_job(test_engine, "gh:cache-1")
+    assert [j["job_id"] for j in db_client.get("/jobs", headers=onboarded).json()["jobs"]] == ["gh:cache-1"]
+
+    # A job added after the first load waits for the cache to expire...
+    add_job(test_engine, "gh:cache-2")
+    assert db_client.get("/jobs", headers=onboarded).json()["total"] == 1
+
+    # ...but saving and hiding show up straight away.
+    assert db_client.put("/jobs/gh:cache-1/save", headers=onboarded).status_code == 200
+    assert db_client.get("/jobs", headers=onboarded).json()["jobs"][0]["saved_at"] is not None
+    assert db_client.put("/jobs/gh:cache-1/hide", headers=onboarded).status_code == 200
+    assert db_client.get("/jobs", headers=onboarded).json()["total"] == 0

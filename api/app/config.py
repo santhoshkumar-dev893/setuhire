@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     score_weight_location_exp: float = 25
     # Jobs scoring below this are left out of the Matched Jobs list.
     min_match_score: int = 50
+    # Match labels on job cards: "great" from this score, "good" from the next,
+    # "stretch" below that (down to min_match_score).
+    label_great_min: int = 80
+    label_good_min: int = 65
     # The scraper runs every morning. Older than this, the web shows a "running late" banner.
     stale_after_hours: int = 36
 
@@ -48,6 +52,13 @@ class Settings(BaseSettings):
     @property
     def score_weights(self) -> tuple[float, float, float]:
         return (self.score_weight_skills, self.score_weight_ctc_notice, self.score_weight_location_exp)
+
+    def match_label(self, score: int) -> str:
+        if score >= self.label_great_min:
+            return "great"
+        if score >= self.label_good_min:
+            return "good"
+        return "stretch"
 
     @property
     def jwks_url(self) -> str:

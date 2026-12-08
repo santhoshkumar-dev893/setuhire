@@ -5,7 +5,7 @@ notice period of 45 days) gets a 422 error listing what's wrong, before
 our code runs.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -95,8 +95,13 @@ class PillarOut(BaseModel):
     reason: str
 
 
+MatchLabel = Literal["great", "good", "stretch"]
+# Where an application stands. The user changes it from the Applied page.
+AppStatus = Literal["applied", "interviewing", "offer", "rejected", "withdrawn"]
+
+
 class JobCard(BaseModel):
-    """One job in the Matched Jobs list."""
+    """One job in the Matched Jobs list (and the Saved and Applied pages)."""
 
     job_id: str
     title: str
@@ -114,9 +119,17 @@ class JobCard(BaseModel):
     posted_at: datetime | None
     is_new: bool  # collected in the last 24 hours
     score: int
+    label: MatchLabel
     skills: PillarOut
     ctc_notice: PillarOut
     location_exp: PillarOut
+    # Still open on the company's board. Saved and applied jobs can close later.
+    is_open: bool = True
+    # What this user has done with the job.
+    saved_at: datetime | None = None
+    hidden_at: datetime | None = None
+    applied_at: datetime | None = None
+    status: AppStatus | None = None
 
 
 class JobList(BaseModel):
@@ -135,3 +148,36 @@ class JobDetail(JobCard):
     collected_at: datetime | None
     matched_skills: list[str]
     missing_skills: list[str]
+
+
+# ------------------------------------------------------------------ saved, hidden, applied
+
+
+class JobState(BaseModel):
+    """What the user has done with one job, returned by the save / hide / apply endpoints."""
+
+    job_id: str
+    saved_at: datetime | None
+    hidden_at: datetime | None
+    applied_at: datetime | None
+    status: AppStatus | None
+
+
+class ApplicationIn(BaseModel):
+    """PUT /jobs/{id}/application. Both fields are optional: an empty body marks the job as applied today."""
+
+    status: AppStatus = "applied"
+    applied_on: date | None = Field(default=None, description="Defaults to today; can't be in the future")
+
+
+class TrackedList(BaseModel):
+    jobs: list[JobCard]
+    total: int
+
+
+class TrackingSummary(BaseModel):
+    """Counts for the sidebar."""
+
+    saved: int
+    applied: int
+    hidden: int

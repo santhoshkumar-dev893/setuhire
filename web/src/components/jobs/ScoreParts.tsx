@@ -1,23 +1,23 @@
 // Score pieces shared by the job list and the job details page.
-import { barColor, PILLARS, scoreStyle, type JobCard } from "@/lib/jobs";
+import { barColor, LABEL_TEXT, PILLARS, scoreStyle, type JobCard, type MatchLabel } from "@/lib/jobs";
 
-export function ScorePill({ score }: { score: number }) {
-  const st = scoreStyle(score);
+export function ScorePill({ score, label }: { score: number; label: MatchLabel }) {
+  const st = scoreStyle(label);
   return (
     <div className="flex flex-col items-end gap-1 shrink-0">
       <span className={`px-3 py-1 rounded-full font-mono text-mono-md tabular-nums ${st.pill}`}>
         {score}%
       </span>
-      <span className={`font-label text-label-md ${st.text}`}>{st.label}</span>
+      <span className={`font-label text-label-md ${st.text}`}>{LABEL_TEXT[label]}</span>
     </div>
   );
 }
 
-export function ScoreCircle({ score, size = "md" }: { score: number; size?: "md" | "lg" }) {
+export function ScoreCircle({ score, label, size = "md" }: { score: number; label: MatchLabel; size?: "md" | "lg" }) {
   const dims = size === "lg" ? "w-20 h-20" : "w-16 h-16";
   return (
     <div
-      className={`${dims} rounded-full ${score >= 80 ? "bg-primary text-on-primary" : scoreStyle(score).pill} flex items-center justify-center shrink-0`}
+      className={`${dims} rounded-full ${label === "great" ? "bg-primary text-on-primary" : scoreStyle(label).pill} flex items-center justify-center shrink-0`}
       aria-label={`${score}% match`}
     >
       <span className="font-mono text-mono-lg tabular-nums">{score}%</span>

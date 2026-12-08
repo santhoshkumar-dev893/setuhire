@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useMe } from "@/components/app/MeProvider";
+import { useTracking } from "@/components/app/TrackingProvider";
+import { Toast, type ToastMessage } from "@/components/app/Toast";
 import { Icon } from "@/components/Icon";
+import { ApplyControl, SaveButton } from "@/components/jobs/JobActions";
 import { JobListCard } from "@/components/jobs/JobListCard";
 import { PillarBars, ScoreCircle } from "@/components/jobs/ScoreParts";
 import { ApiError, authedFetch } from "@/lib/api";
@@ -18,7 +21,9 @@ import {
   updatedLabel,
   type JobCard,
   type JobList,
+  type JobState,
 } from "@/lib/jobs";
+import { setHidden } from "@/lib/tracking";
 
 const PAGE = 50;
 
@@ -43,6 +48,10 @@ export function MatchedJobs() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const toastId = useRef(0);
+  const closeToast = useCallback(() => setToast(null), []);
+  const { refresh } = useTracking();
 
   // Wait until typing pauses before searching.
   useEffect(() => {
@@ -83,6 +92,33 @@ export function MatchedJobs() {
     } finally {
       setLoadingMore(false);
     }
+  }
+
+  // Save / apply / hide from a card or the side panel.
+  function update(next: JobState) {
+    const old = data?.jobs.find((j) => j.job_id === next.job_id);
+    if (!old) return;
+    if (next.hidden_at && !old.hidden_at) {
+      // "Not interested": take it out of the list, with an Undo.
+      setToast({ id: ++toastId.current, text: `Hidden "${old.title}"`, action: { label: "Undo", onClick: () => restore(old) } });
+      setData((d) => d && { ...d, total: d.total - 1, jobs: d.jobs.filter((j) => j.job_id !== next.job_id) });
+      return;
+    }
+    setData((d) => d && { ...d, jobs: d.jobs.map((j) => (j.job_id === next.job_id ? { ...j, ...next } : j)) });
+  }
+
+  // Undo a hide: un-hide on the server and put the card back where it was in the ranking.
+  function restore(job: JobCard) {
+    setHidden(job.job_id, false)
+      .then((state) => {
+        refresh();
+        setData((d) => {
+          if (!d || d.jobs.some((j) => j.job_id === job.job_id)) return d;
+          const jobs = [...d.jobs, { ...job, ...state }].sort((a, b) => b.score - a.score);
+          return { ...d, total: d.total + 1, jobs };
+        });
+      })
+      .catch(() => setToast({ id: ++toastId.current, text: "Couldn't undo. The job is under Saved > Hidden." }));
   }
 
   function select(job: JobCard) {
@@ -176,7 +212,13 @@ export function MatchedJobs() {
               />
             ) : (
               jobs.map((job) => (
-                <JobListCard key={job.job_id} job={job} selected={job.job_id === selected?.job_id} onSelect={() => select(job)} />
+                <JobListCard
+                  key={job.job_id}
+                  job={job}
+                  selected={job.job_id === selected?.job_id}
+                  onSelect={() => select(job)}
+                  onChange={update}
+                />
               ))
             )}
             {data && data.jobs.length < data.total && (
@@ -190,14 +232,15 @@ export function MatchedJobs() {
               </button>
             )}
           </section>
-          {selected && <Preview job={selected} />}
+          {selected && <Preview job={selected} onChange={update} />}
         </div>
       )}
+      <Toast toast={toast} onClose={closeToast} />
     </main>
   );
 }
 
-function Preview({ job }: { job: JobCard }) {
+function Preview({ job, onChange }: { job: JobCard; onChange: (next: JobState) => void }) {
   const ctc = ctcLabel(job.ctc_min_lpa, job.ctc_max_lpa);
   return (
     <aside
@@ -212,11 +255,15 @@ function Preview({ job }: { job: JobCard }) {
             {[job.company, placeLabel(job), ctc].filter(Boolean).join(" • ")}
           </p>
         </div>
-        <ScoreCircle score={job.score} />
+        <ScoreCircle score={job.score} label={job.label} />
       </div>
       <div className="flex flex-col gap-3">
         <h3 className="font-title text-title-md text-on-surface">Why you match this role</h3>
         <PillarBars job={job} reasons />
+      </div>
+      <div className="flex flex-wrap items-start gap-3">
+        <SaveButton job={job} onChange={onChange} />
+        <ApplyControl job={job} onChange={onChange} />
       </div>
       <div className="flex flex-col sm:flex-row gap-3 pt-1">
         <Link

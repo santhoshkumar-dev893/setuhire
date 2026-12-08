@@ -19,7 +19,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
-from app import auth
+from app import auth, ratelimit
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.main import app
@@ -46,6 +46,13 @@ def fake_supabase_keys(monkeypatch):
     app.dependency_overrides[get_settings] = lambda: Settings(supabase_url="https://example.supabase.co")
     yield
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    """Each test starts with empty rate-limit counts, so a long suite never hits 120/minute."""
+    ratelimit.limiter.reset()
+    yield
 
 
 @pytest.fixture(scope="session")

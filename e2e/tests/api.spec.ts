@@ -2,7 +2,7 @@
 // so the per-IP rate limits never mix between tests.
 import { generateKeyPairSync, createSign, randomUUID } from "node:crypto";
 
-import { test as base, expect, type APIRequestContext } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type APIResponse } from "@playwright/test";
 
 import { API_URL, AUTH_URL, WEB_URL } from "./env";
 import { createUser, fakeIp, NO_MATCH, PRIYA, saveProfile, tokenFor, uniqueEmail } from "./fixtures";
@@ -51,6 +51,12 @@ function forgedToken(kid = "forged"): string {
   return `${head}.${body}.${sig.toString("base64url")}`;
 }
 
+/** Response body as JSON (typed loosely: these are checks, not app code). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function json(res: APIResponse | Promise<APIResponse>): Promise<any> {
+  return (await res).json();
+}
+
 async function tokenWith(request: APIRequestContext, email: string, claims: Record<string, unknown>) {
   const res = await request.post(`${AUTH_URL}/__e2e/token`, { data: { email, claims } });
   expect(res.ok()).toBeTruthy();
@@ -60,7 +66,7 @@ async function tokenWith(request: APIRequestContext, email: string, claims: Reco
 test.describe("Health", () => {
   test("/health is up and never rate-limited", async ({ api }) => {
     for (let i = 0; i < 130; i++) expect((await api.get("/health")).status()).toBe(200);
-    expect(await (await api.get("/health")).json()).toEqual({ status: "ok" });
+    expect(await json(api.get("/health"))).toEqual({ status: "ok" });
   });
 
   test("/health/db counts only open, non-duplicate jobs", async ({ api }) => {
@@ -97,19 +103,19 @@ test.describe("Sign-in checks", () => {
 
   test("/me/whoami returns the token's user", async ({ api, request }) => {
     const { email, token, id } = await userWithProfile(request, null, api.ip);
-    expect(await (await api.get("/me/whoami", token)).json()).toEqual({ id, email });
+    expect(await json(api.get("/me/whoami", token))).toEqual({ id, email });
   });
 });
 
 test.describe("Profile", () => {
   test("/me has no profile before onboarding, then has it", async ({ api, request }) => {
     const { token, email } = await userWithProfile(request, null, api.ip);
-    const before = await (await api.get("/me", token)).json();
+    const before = await json(api.get("/me", token));
     expect(before).toMatchObject({ email, profile: null });
 
     const saved = await api.put("/me/profile", token, PRIYA);
     expect(saved.status()).toBe(200);
-    const after = await (await api.get("/me", token)).json();
+    const after = await json(api.get("/me", token));
     expect(after.profile).toMatchObject({ ...PRIYA });
     expect(after.profile.onboarded_at).toBeTruthy();
   });
@@ -118,7 +124,7 @@ test.describe("Profile", () => {
     const { token } = await userWithProfile(request, null, api.ip);
     const res = await api.put("/me/profile", token, { ...PRIYA, skills: ["  Python ", "python", "Go"], cities: ["Pune", "Pune"] });
     expect(res.status()).toBe(200);
-    const body = await res.json();
+    const body = await json(res);
     expect(body.skills).toEqual(["Python", "Go"]);
     expect(body.cities).toEqual(["Pune"]);
   });
@@ -143,7 +149,7 @@ test.describe("Profile", () => {
       const { token } = await userWithProfile(request, null, api.ip);
       const res = await api.put("/me/profile", token, { ...PRIYA, ...change });
       expect(res.status(), await res.text()).toBe(422);
-      const me = await (await api.get("/me", token)).json();
+      const me = await json(api.get("/me", token));
       expect(me.profile).toBeNull();
     });
   }
@@ -163,13 +169,13 @@ test.describe("Jobs", () => {
     for (const path of ["/jobs", "/jobs/e2e-job-001"]) {
       const res = await api.get(path, token);
       expect(res.status(), path).toBe(409);
-      expect((await res.json()).detail).toBe("profile_required");
+      expect((await json(res)).detail).toBe("profile_required");
     }
   });
 
   test("ranks Priya's matches with the expected scores", async ({ api, request }) => {
     const { token } = await userWithProfile(request, PRIYA, api.ip);
-    const body = await (await api.get("/jobs?limit=200", token)).json();
+    const body = await json(api.get("/jobs?limit=200", token));
     expect(body).toMatchObject({ total: PRIYA_MATCHES, scored: OPEN_JOBS, min_score: 50, stale: false });
     const byId = Object.fromEntries(body.jobs.map((j: { job_id: string; score: number }) => [j.job_id, j.score]));
     expect(byId).toMatchObject({ "e2e-job-001": 100, "e2e-job-008": 94, "e2e-job-003": 79, "e2e-job-002": 56, "e2e-fill-001": 77 });
@@ -182,7 +188,7 @@ test.describe("Jobs", () => {
     const { token } = await userWithProfile(request, PRIYA, api.ip);
     const ids: string[] = [];
     for (let offset = 0; offset < PRIYA_MATCHES; offset += 7) {
-      const body = await (await api.get(`/jobs?limit=7&offset=${offset}`, token)).json();
+      const body = await json(api.get(`/jobs?limit=7&offset=${offset}`, token));
       ids.push(...body.jobs.map((j: { job_id: string }) => j.job_id));
     }
     expect(ids).toHaveLength(PRIYA_MATCHES);
@@ -191,7 +197,7 @@ test.describe("Jobs", () => {
 
   test("min_score and q filter the list; % and _ are literal", async ({ api, request }) => {
     const { token } = await userWithProfile(request, PRIYA, api.ip);
-    const total = async (query: string) => (await (await api.get(`/jobs?${query}`, token)).json()).total;
+    const total = async (query: string) => (await json(api.get(`/jobs?${query}`, token))).total;
     expect(await total("min_score=80")).toBe(2);
     expect(await total("min_score=0")).toBe(57); // everything she can take, the 26% data-entry job included
     expect(await total("q=acme")).toBe(1);
@@ -210,13 +216,13 @@ test.describe("Jobs", () => {
 
   test("a profile nothing fits gets an empty list with the count scored", async ({ api, request }) => {
     const { token } = await userWithProfile(request, NO_MATCH, api.ip);
-    const body = await (await api.get("/jobs", token)).json();
+    const body = await json(api.get("/jobs", token));
     expect(body).toMatchObject({ jobs: [], total: 0, scored: OPEN_JOBS });
   });
 
   test("/jobs/{id}: open and closed jobs load, unknown is 404", async ({ api, request }) => {
     const { token } = await userWithProfile(request, PRIYA, api.ip);
-    const open = await (await api.get("/jobs/e2e-job-003", token)).json();
+    const open = await json(api.get("/jobs/e2e-job-003", token));
     expect(open).toMatchObject({ job_id: "e2e-job-003", score: 79, matched_skills: ["Python"], missing_skills: ["Kubernetes"] });
     expect((await api.get("/jobs/e2e-job-005", token)).status()).toBe(200);
     expect((await api.get("/jobs/no-such-job", token)).status()).toBe(404);
@@ -229,15 +235,15 @@ test.describe("Skill suggestions", () => {
     expect((await api.get("/skills", token)).status()).toBe(422);
     expect((await api.get(`/skills?q=${"x".repeat(41)}`, token)).status()).toBe(422);
 
-    const py = await (await api.get("/skills?q=py", token)).json();
+    const py = await json(api.get("/skills?q=py", token));
     expect(py).toContain("Python");
     expect(py).toContain("Pytorch"); // pending skills still show
     expect(py).not.toContain("Pythonish");
     expect(py[0]).toBe("Python"); // shortest prefix match first
 
-    const many = await (await api.get(`/skills?q=${encodeURIComponent("Zeta Skill")}`, token)).json();
+    const many = await json(api.get(`/skills?q=${encodeURIComponent("Zeta Skill")}`, token));
     expect(many).toHaveLength(10); // 12 exist in the seed
-    expect(await (await api.get(`/skills?q=${encodeURIComponent("%")}`, token)).json()).toEqual([]);
+    expect(await json(api.get(`/skills?q=${encodeURIComponent("%")}`, token))).toEqual([]);
   });
 });
 

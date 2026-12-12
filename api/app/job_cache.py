@@ -13,6 +13,7 @@ minutes ago can still show, and opening it shows it as closed.
 
 import threading
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -24,7 +25,8 @@ from sqlalchemy.orm import Session
 JOB_COLUMNS = """
     job_id, job_title, company, location, city, cities, work_mode, provider, apply_url,
     ctc_min_lpa, ctc_max_lpa, exp_min_years, exp_max_years, notice_period_days,
-    posted_at, scraped_at, last_seen_at, skills, skills_detail
+    posted_at, scraped_at, last_seen_at, skills, skills_detail,
+    left(description, 6000) AS body
 """
 ACTIVE = "is_active AND closed_at IS NULL AND duplicate_of IS NULL"
 
@@ -36,13 +38,20 @@ class Snapshot:
     loaded_at: float  # time.monotonic() when read
 
 
+def match_text(row: Mapping) -> str:
+    body = row.get("body") or row.get("description") or ""
+    return f"{row.get('job_title') or ''}\n{body}".lower()
+
+
 _lock = threading.Lock()
 _snapshot: Snapshot | None = None
 
 
 def _load(db: Session) -> Snapshot:
     result = db.execute(text(f"SELECT {JOB_COLUMNS} FROM public.jobs WHERE {ACTIVE}")).mappings().all()
-    rows = [{**r, "is_open": True} for r in result]
+    # match_text: lower-case title + description, prepared once per load so
+    # scoring can look for a user's skills in the post's own words.
+    rows = [{**r, "is_open": True, "match_text": match_text(r)} for r in result]
     seen = [r["last_seen_at"] for r in rows if r["last_seen_at"] is not None]
     return Snapshot(rows=rows, updated_at=max(seen, default=None), loaded_at=time.monotonic())
 

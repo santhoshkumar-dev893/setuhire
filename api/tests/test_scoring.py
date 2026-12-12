@@ -130,3 +130,47 @@ def test_role_title_bonus():
 def test_weights_change_the_total():
     p, j = profile(), job(ctc_min_lpa=10, ctc_max_lpa=12)  # CTC way off
     assert score(p, j, (80, 10, 10)).total > score(p, j, (50, 25, 25)).total
+
+
+# ------------------------------------------------ skills found in the job text
+
+
+def test_mentioned_in_text_matches_whole_words_and_aliases():
+    from app.scoring import mentioned_in_text
+
+    text = "we use tally erp and react.js daily; k8s on aws. node-js too."
+    assert mentioned_in_text("Tally", text)
+    assert mentioned_in_text("React.js", text)
+    assert mentioned_in_text("ReactJS", "built with react js")
+    assert mentioned_in_text("Kubernetes", text)  # via the k8s alias
+    assert not mentioned_in_text("Java", "javascript developer")  # not part of a word
+    assert not mentioned_in_text("Go", "go-to person for sales")  # too short to trust
+    assert mentioned_in_text("C++", "strong c++ skills")
+
+
+def test_post_without_skill_list_scores_skills_it_mentions():
+    p = profile(skills=["Tally", "GST", "MS Excel"], target_roles=[])
+    bare = score(p, job(skills=[], text="Accounts executive. Tally, GST filing and MS Excel."))
+    nothing = score(p, job(skills=[], text="Accounts executive."))
+    assert nothing.skills.score == pytest.approx(NEUTRAL)
+    assert bare.skills.score == pytest.approx(NEUTRAL + 0.3)
+    assert bare.matched_skills == ["Tally", "GST", "MS Excel"]
+    assert "mentions 3 of yours" in bare.skills.reason
+
+
+def test_text_mentions_add_to_a_partial_skill_list():
+    p = profile(skills=["Python", "Terraform"], target_roles=[])
+    listed_only = score(
+        p, job(skills=[{"name": "Python", "requirement": "mandatory"}, {"name": "Go", "requirement": "mandatory"}])
+    )
+    with_text = score(
+        p,
+        job(
+            skills=[{"name": "Python", "requirement": "mandatory"}, {"name": "Go", "requirement": "mandatory"}],
+            text="Python, Go and Terraform for infra.",
+        ),
+    )
+    assert with_text.skills.score > listed_only.skills.score
+    assert "Terraform" in with_text.matched_skills
+    # A skill already on the list isn't counted twice.
+    assert with_text.matched_skills.count("Python") == 1

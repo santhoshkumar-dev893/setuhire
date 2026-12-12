@@ -106,6 +106,10 @@ class JobFacts:
     notice_period_days: int | None
     cities: list[str]
     work_mode: str | None
+    # Title + description. Used to find the user's own skills when the
+    # scraper's skill list missed them (no AI read, or a skill that isn't in
+    # the skills dictionary yet).
+    text: str = ""
 
 
 @dataclass
@@ -154,6 +158,39 @@ def role_fit(title: str, target_roles: list[str]) -> float | None:
     return best
 
 
+# Each extra point a post-without-a-skill-list earns per skill of yours it
+# mentions, on top of NEUTRAL (4 mentions = full marks).
+TEXT_MENTION_BONUS = 0.1
+
+
+def _spellings(skill: str) -> set[str]:
+    """Ways a skill can be written in a post: as typed, plus its aliases
+    ('Kubernetes' -> 'kubernetes', 'k8s')."""
+    key = norm(skill)
+    out = {skill.lower().strip()}
+    out.update(alias for alias, target in SKILL_ALIASES.items() if target == key)
+    return {s for s in out if s}
+
+
+def mentioned_in_text(skill: str, text: str) -> bool:
+    """True when the job text names the skill as a whole word.
+
+    Skills shorter than 3 letters ('Go', 'R', 'C') are skipped: as plain
+    words they appear in too many unrelated sentences.
+    """
+    if not text:
+        return False
+    for spelling in _spellings(skill):
+        if len(re.sub(r"[^a-z0-9]", "", spelling)) < 3 and not re.search(r"[+#]", spelling):
+            continue
+        # Let "react.js" also match "react js" / "reactjs" / "react-js".
+        parts = [re.escape(x) for x in re.split(r"[\s.\-_]+", spelling) if x]
+        pattern = r"(?<![a-z0-9])" + r"[\s.\-_]?".join(parts) + r"(?![a-z0-9+#])"
+        if re.search(pattern, text):
+            return True
+    return False
+
+
 def skills_pillar(p: ProfileFacts, j: JobFacts) -> tuple[Pillar, list[str], list[str]]:
     mine = {norm(s) for s in p.skills}
     matched: list[str] = []
@@ -173,11 +210,25 @@ def skills_pillar(p: ProfileFacts, j: JobFacts) -> tuple[Pillar, list[str], list
         else:
             missing.append(s["name"])
 
-    skill_score = have / total if total else NEUTRAL
+    # Skills of yours that the post names but the scraper's list missed.
+    listed = total > 0
+    text = j.text.lower()
+    in_text = [s for s in dict.fromkeys(p.skills) if norm(s) not in seen and mentioned_in_text(s, text)]
+    matched.extend(in_text)
+
+    if listed:
+        have += len(in_text)
+        total += len(in_text)
+        skill_score = have / total
+    else:
+        skill_score = min(1.0, NEUTRAL + TEXT_MENTION_BONUS * len(in_text))
     role = role_fit(j.title, p.target_roles)
     score = skill_score if role is None else 0.8 * skill_score + 0.2 * role
 
-    if not total:
+    if not listed and in_text:
+        names = ", ".join(in_text[:3]) + ("…" if len(in_text) > 3 else "")
+        reason = f"This post doesn't list its skills, but it mentions {len(in_text)} of yours: {names}."
+    elif not listed:
         reason = "This post doesn't list specific skills, so we scored it as neutral."
     else:
         reason = f"You have {len(matched)} of the {len(matched) + len(missing)} skills this job asks for."

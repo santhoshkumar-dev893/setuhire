@@ -34,6 +34,7 @@ CARD_COLUMNS = """
     j.job_id, j.job_title, j.company, j.location, j.city, j.cities, j.work_mode, j.provider, j.apply_url,
     j.ctc_min_lpa, j.ctc_max_lpa, j.exp_min_years, j.exp_max_years, j.notice_period_days,
     j.posted_at, j.scraped_at, j.last_seen_at, j.skills, j.skills_detail,
+    left(j.description, 6000) AS body,
     (j.is_active AND j.closed_at IS NULL) AS is_open,
     uj.saved_at, uj.hidden_at, uj.applied_at, uj.status
 """
@@ -96,6 +97,7 @@ def _job_facts(row: Mapping) -> JobFacts:
         notice_period_days=row["notice_period_days"],
         cities=cities,
         work_mode=row["work_mode"],
+        text=row.get("match_text") or job_cache.match_text(row),
     )
 
 

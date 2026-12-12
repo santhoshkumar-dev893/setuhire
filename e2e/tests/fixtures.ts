@@ -92,10 +92,18 @@ export async function lastEmail(request: APIRequestContext, email: string, type?
   };
 }
 
+/**
+ * The app's own alert box. Next.js also has an always-present
+ * role="alert" route announcer, which getByRole("alert") would match too.
+ */
+export function appAlert(page: Page) {
+  return page.locator('[role="alert"]:not(#__next-route-announcer__)');
+}
+
 export async function signInWithForm(page: Page, email: string, password = PASSWORD) {
   await page.goto("/sign-in");
-  await page.locator('input[name="email"]').fill(email);
-  await page.locator('input[name="password"]').fill(password);
+  await page.locator('input[name="email"]:visible').fill(email);
+  await page.locator('input[name="password"]:visible').fill(password);
   await page.getByRole("button", { name: "Sign In with Email" }).click();
 }
 

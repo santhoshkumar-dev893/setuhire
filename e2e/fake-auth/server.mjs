@@ -500,7 +500,7 @@ async function handle(req, res) {
         <label>Full name <input name="name"></label>
         ${hidden}
         <button type="submit">Continue</button>
-        <button type="submit" name="deny" value="1">Cancel</button>
+        <button type="submit" name="deny" value="1" formnovalidate>Cancel</button>
       </form></main>`,
     );
   }

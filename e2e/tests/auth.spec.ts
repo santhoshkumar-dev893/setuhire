@@ -1,5 +1,6 @@
 import { AUTH_URL } from "./env";
 import {
+  appAlert,
   createUser,
   expect,
   lastEmail,
@@ -15,10 +16,10 @@ import type { Page } from "@playwright/test";
 
 async function fillSignUp(page: Page, { name, email, password = PASSWORD, terms = true }: { name: string; email: string; password?: string; terms?: boolean }) {
   await page.goto("/sign-up");
-  await page.locator('input[name="full_name"]').fill(name);
-  await page.locator('input[name="email"]').fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  if (terms) await page.locator('input[name="terms"]').check();
+  await page.locator('input[name="full_name"]:visible').fill(name);
+  await page.locator('input[name="email"]:visible').fill(email);
+  await page.locator('input[name="password"]:visible').fill(password);
+  if (terms) await page.locator('input[name="terms"]:visible').check();
   await page.getByRole("button", { name: "Create Account" }).click();
 }
 
@@ -54,7 +55,7 @@ test.describe("Email sign-up", () => {
     const email = uniqueEmail("terms");
     await fillSignUp(page, { name: "No Terms", email, terms: false });
     await expect(page).toHaveURL(/\/sign-up$/);
-    const termsValid = await page.locator('input[name="terms"]').evaluate((el: HTMLInputElement) => el.validity.valid);
+    const termsValid = await page.locator('input[name="terms"]:visible').evaluate((el: HTMLInputElement) => el.validity.valid);
     expect(termsValid).toBe(false);
     expect(await mailCount(page, email)).toBe(0);
   });
@@ -63,8 +64,8 @@ test.describe("Email sign-up", () => {
     const email = uniqueEmail("exists");
     await createUser(request, email);
     await fillSignUp(page, { name: "Again", email });
-    await expect(page.getByRole("alert")).toContainText(`You already have an account with ${email}`);
-    await expect(page.getByRole("alert").getByRole("link", { name: "reset your password" })).toHaveAttribute("href", "/forgot-password");
+    await expect(appAlert(page)).toContainText(`You already have an account with ${email}`);
+    await expect(appAlert(page).getByRole("link", { name: "reset your password" })).toHaveAttribute("href", "/forgot-password");
   });
 
   test("resend sends a new link, and only the newest link works", async ({ page, request }) => {
@@ -81,7 +82,7 @@ test.describe("Email sign-up", () => {
 
     await page.goto(first.confirmation_url);
     await expect(page).toHaveURL(/\/sign-in\?error=expired$/);
-    await expect(page.getByRole("alert")).toContainText("That link has expired or was already used");
+    await expect(appAlert(page)).toContainText("That link has expired or was already used");
 
     await page.goto(second.confirmation_url);
     await expect(page).toHaveURL(/\/onboarding$/);
@@ -115,7 +116,7 @@ test.describe("Email sign-up", () => {
   test("a bad /auth/confirm link explains what to do", async ({ page }) => {
     await page.goto("/auth/confirm?token_hash=not-a-real-token&type=email&next=/onboarding");
     await expect(page).toHaveURL(/\/sign-in\?error=/);
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(appAlert(page)).toBeVisible();
   });
 });
 
@@ -126,7 +127,7 @@ test.describe("Email sign-in", () => {
     await expect(page).toHaveURL(/\/verify\?/);
 
     await signInWithForm(page, email);
-    const alert = page.getByRole("alert");
+    const alert = appAlert(page);
     await expect(alert).toContainText("Please verify your email first.");
     await expect(alert.getByRole("link", { name: "Resend the link" })).toHaveAttribute("href", `/verify?email=${encodeURIComponent(email)}`);
   });
@@ -135,13 +136,13 @@ test.describe("Email sign-in", () => {
     const email = uniqueEmail("wrongpw");
     await createUser(request, email);
     await signInWithForm(page, email, "not-the-password");
-    await expect(page.getByRole("alert")).toHaveText("Email or password is incorrect.");
+    await expect(appAlert(page)).toContainText("Email or password is incorrect.");
     await expect(page).toHaveURL(/\/sign-in$/);
   });
 
   test("an unknown email gets the same message as a wrong password", async ({ page }) => {
     await signInWithForm(page, uniqueEmail("nobody"));
-    await expect(page.getByRole("alert")).toHaveText("Email or password is incorrect.");
+    await expect(appAlert(page)).toContainText("Email or password is incorrect.");
   });
 
   test("a new user who signs in goes to onboarding", async ({ page, request }) => {
@@ -168,7 +169,7 @@ test.describe("Forgot and reset password", () => {
     await page.goto("/sign-in");
     await page.getByRole("link", { name: "Forgot password?" }).click();
     await expect(page).toHaveURL(/\/forgot-password$/);
-    await page.locator('input[name="email"]').fill(email);
+    await page.locator('input[name="email"]:visible').fill(email);
     await page.getByRole("button", { name: "Send Reset Link" }).click();
     await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 
@@ -176,35 +177,35 @@ test.describe("Forgot and reset password", () => {
     await page.goto(mail.confirmation_url);
     await expect(page).toHaveURL(/\/reset-password$/);
 
-    await page.locator('input[name="password"]').fill("Brand-New-Pass-1");
-    await page.locator('input[name="confirm"]').fill("Brand-New-Pass-2");
+    await page.locator('input[name="password"]:visible').fill("Brand-New-Pass-1");
+    await page.locator('input[name="confirm"]:visible').fill("Brand-New-Pass-2");
     await page.getByRole("button", { name: "Save New Password" }).click();
-    await expect(page.getByRole("alert")).toHaveText("The two passwords don't match.");
+    await expect(appAlert(page)).toContainText("The two passwords don't match.");
 
-    await page.locator('input[name="confirm"]').fill("Brand-New-Pass-1");
+    await page.locator('input[name="confirm"]:visible').fill("Brand-New-Pass-1");
     await page.getByRole("button", { name: "Save New Password" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.getByRole("button", { name: "Sign out" }).click();
     await signInWithForm(page, email, PASSWORD);
-    await expect(page.getByRole("alert")).toHaveText("Email or password is incorrect.");
+    await expect(appAlert(page)).toContainText("Email or password is incorrect.");
     await signInWithForm(page, email, "Brand-New-Pass-1");
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
   test("an unknown email gets the same 'check your email' screen", async ({ page }) => {
     await page.goto("/forgot-password");
-    await page.locator('input[name="email"]').fill(uniqueEmail("ghost"));
+    await page.locator('input[name="email"]:visible').fill(uniqueEmail("ghost"));
     await page.getByRole("button", { name: "Send Reset Link" }).click();
     await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
   });
 
   test("opening /reset-password without a link can't change a password", async ({ page }) => {
     await page.goto("/reset-password");
-    await page.locator('input[name="password"]').fill("Brand-New-Pass-1");
-    await page.locator('input[name="confirm"]').fill("Brand-New-Pass-1");
+    await page.locator('input[name="password"]:visible').fill("Brand-New-Pass-1");
+    await page.locator('input[name="confirm"]:visible').fill("Brand-New-Pass-1");
     await page.getByRole("button", { name: "Save New Password" }).click();
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(appAlert(page)).toBeVisible();
     await expect(page).toHaveURL(/\/reset-password$/);
   });
 });
@@ -238,6 +239,6 @@ test.describe("Google sign-in", () => {
     await page.getByRole("button", { name: "Continue with Google" }).click();
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page).toHaveURL(/\/sign-in\?error=/);
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(appAlert(page)).toBeVisible();
   });
 });

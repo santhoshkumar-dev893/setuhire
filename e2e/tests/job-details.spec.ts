@@ -73,8 +73,8 @@ test.describe("Job details", () => {
 
   test("a closed job still opens (for saved or shared links)", async ({ priyaPage: { page } }) => {
     await page.goto("/jobs/e2e-job-005");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByText("Old Corp")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Backend Engineer (Closed)" })).toBeVisible();
+    await expect(page.getByText(/^Old Corp • Bengaluru/)).toBeVisible();
   });
 
   test("an unknown job id says it's gone and links back", async ({ priyaPage: { page } }) => {

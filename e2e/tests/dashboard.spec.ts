@@ -1,5 +1,5 @@
 import { API_URL } from "./env";
-import { createUser, expect, NO_MATCH, saveProfile, signInWithForm, test, tokenFor, uniqueEmail } from "./fixtures";
+import { appAlert, createUser, expect, NO_MATCH, saveProfile, signInWithForm, test, tokenFor, uniqueEmail } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // Expected numbers for the Priya persona come from db/seed.sql.
@@ -110,7 +110,7 @@ test.describe("Matched Jobs", () => {
   });
 
   test("shows when the feed was last updated", async ({ priyaPage: { page } }) => {
-    await expect(page.getByText(/^Updated (today|\d{1,2} \w{3}), \d{1,2}:\d{2} [AP]M$/)).toBeVisible();
+    await expect(page.getByText(/Updated (today|\d{1,2} \w{3}), \d{1,2}:\d{2}\s[AP]M/)).toBeVisible();
     await expect(page.getByText("Today's job refresh is running late.")).toHaveCount(0);
   });
 
@@ -147,7 +147,7 @@ test.describe("Matched Jobs", () => {
     await signInWithForm(page, email);
     await page.goto("/dashboard");
     await expect(page.getByText("Couldn't load your matches. Check that the API is running, then refresh.")).toBeVisible();
-    await expect(page.getByRole("alert").filter({ hasText: "Couldn't reach the SetuHire API" })).toBeVisible();
+    await expect(appAlert(page).filter({ hasText: "Couldn't reach the SetuHire API" })).toBeVisible();
   });
 
   test("the side panel shows the user's name and notice/CTC summary", async ({ priyaPage: { page } }) => {

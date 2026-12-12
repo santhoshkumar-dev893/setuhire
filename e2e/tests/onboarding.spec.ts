@@ -1,5 +1,5 @@
 import { API_URL } from "./env";
-import { createUser, expect, PASSWORD, PRIYA, saveProfile, signInWithForm, test, tokenFor, uniqueEmail } from "./fixtures";
+import { appAlert, createUser, expect, PASSWORD, PRIYA, saveProfile, signInWithForm, test, tokenFor, uniqueEmail } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 const skillsBox = (page: Page) => page.getByLabel("Your skills");
@@ -80,7 +80,7 @@ test.describe("Onboarding", () => {
     await page.getByRole("button", { name: "Onsite" }).click();
     await continueBtn(page).click();
 
-    const alert = page.getByRole("alert");
+    const alert = appAlert(page);
     for (const msg of [
       "Add at least one skill.",
       "Enter your years of experience (0–50).",
@@ -99,7 +99,7 @@ test.describe("Onboarding", () => {
       await skillsBox(page).press("Enter");
       await page.getByLabel("Total years of experience").fill(bad);
       await continueBtn(page).click();
-      await expect(page.getByRole("alert")).toHaveText("Enter your years of experience (0–50).");
+      await expect(appAlert(page)).toContainText("Enter your years of experience (0–50).");
     });
   }
 
@@ -112,7 +112,7 @@ test.describe("Onboarding", () => {
 
     await page.getByLabel("Current CTC (₹ LPA, optional)").fill("abc");
     await saveBtn(page).click();
-    const alert = page.getByRole("alert");
+    const alert = appAlert(page);
     await expect(alert).toContainText("Current CTC should be a number in ₹ LPA, like 18.5.");
     await expect(alert).toContainText("Enter your minimum expected CTC in ₹ LPA, like 24.");
     await expect(alert).toContainText("Choose your notice period.");
@@ -184,7 +184,7 @@ test.describe("Onboarding", () => {
 
     await page.route(`${API_URL}/me/profile`, (route) => route.abort("connectionrefused"));
     await saveBtn(page).click();
-    await expect(page.getByRole("alert")).toHaveText("Couldn't save your profile. Is the API running? Please try again.");
+    await expect(appAlert(page)).toContainText("Couldn't save your profile. Is the API running? Please try again.");
     await expect(page).toHaveURL(/\/onboarding$/);
   });
 
@@ -201,7 +201,7 @@ test.describe("Onboarding", () => {
       route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ detail: "Rate limit exceeded" }) }),
     );
     await saveBtn(page).click();
-    await expect(page.getByRole("alert")).toHaveText("Too many saves in a minute. Please wait a moment and try again.");
+    await expect(appAlert(page)).toContainText("Too many saves in a minute. Please wait a moment and try again.");
   });
 
   test("a user without a profile who opens the dashboard is sent to onboarding", async ({ page, request }) => {

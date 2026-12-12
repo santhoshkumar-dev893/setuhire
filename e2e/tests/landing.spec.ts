@@ -19,8 +19,8 @@ test.describe("Landing page and route guards", () => {
       const email = uniqueEmail("guard");
       await createUser(request, email);
       await saveProfile(request, await tokenFor(request, email), PRIYA, ip);
-      await page.locator('input[name="email"]').fill(email);
-      await page.locator('input[name="password"]').fill(PASSWORD);
+      await page.locator('input[name="email"]:visible').fill(email);
+      await page.locator('input[name="password"]:visible').fill(PASSWORD);
       await page.getByRole("button", { name: "Sign In with Email" }).click();
       await expect(page).toHaveURL(path);
     });
@@ -32,8 +32,8 @@ test.describe("Landing page and route guards", () => {
       await createUser(request, email);
       await saveProfile(request, await tokenFor(request, email), PRIYA, ip);
       await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
-      await page.locator('input[name="email"]').fill(email);
-      await page.locator('input[name="password"]').fill(PASSWORD);
+      await page.locator('input[name="email"]:visible').fill(email);
+      await page.locator('input[name="password"]:visible').fill(PASSWORD);
       await page.getByRole("button", { name: "Sign In with Email" }).click();
       await expect(page).toHaveURL(/localhost:3100\/dashboard$/);
     });

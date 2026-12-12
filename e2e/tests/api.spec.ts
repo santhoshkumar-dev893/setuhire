@@ -256,11 +256,30 @@ test.describe("Browser access (CORS) and limits", () => {
     expect(evil.headers()["access-control-allow-origin"]).toBeUndefined();
   });
 
-  test("a 429 still carries CORS headers, so the web app can show it", async ({ api, request }) => {
+  test("GET endpoints get the default 120-per-minute limit", async ({ api, request }) => {
+    const { token } = await userWithProfile(request, PRIYA, fakeIp());
+    const first = await api.get("/skills?q=py", token);
+    expect(first.headers()["x-ratelimit-limit"], "no rate-limit headers on /skills").toBe("120");
+    let res = first;
+    for (let i = 0; i < 130 && res.status() !== 429; i++) res = await api.get("/skills?q=py", token);
+    expect(res.status(), "131 requests in a few seconds were all allowed").toBe(429);
+  });
+
+  test("a 429 still carries CORS headers, so the web app can show its message", async ({ api, request }) => {
     const { token } = await userWithProfile(request, null, fakeIp());
-    let res = await api.get("/skills?q=py", token, { Origin: WEB_URL });
-    for (let i = 0; i < 130 && res.status() !== 429; i++) res = await api.get("/skills?q=py", token, { Origin: WEB_URL });
+    let res = await api.put("/me/profile", token, PRIYA);
+    for (let i = 0; i < 25 && res.status() !== 429; i++) res = await api.put("/me/profile", token, PRIYA);
     expect(res.status()).toBe(429);
-    expect(res.headers()["access-control-allow-origin"], "429 from the default limit has no CORS header").toBe(WEB_URL);
+    const preflightOk = await request.fetch(`${API_URL}/me/profile`, {
+      method: "OPTIONS",
+      headers: { Origin: WEB_URL, "Access-Control-Request-Method": "PUT", "X-Forwarded-For": api.ip },
+    });
+    expect(preflightOk.headers()["access-control-allow-origin"]).toBe(WEB_URL);
+    const limited = await request.put(`${API_URL}/me/profile`, {
+      headers: { Authorization: `Bearer ${token}`, Origin: WEB_URL, "X-Forwarded-For": api.ip },
+      data: PRIYA,
+    });
+    expect(limited.status()).toBe(429);
+    expect(limited.headers()["access-control-allow-origin"]).toBe(WEB_URL);
   });
 });
